@@ -271,6 +271,17 @@
       </details>
       <div class="ligne"><button class="btn plein" id="connecter" type="button">Enregistrer</button><span id="etatAtlas" class="aide" aria-live="polite"></span></div>
     </section>
+    <section class="carte" aria-labelledby="t-clients" id="carteClients" hidden>
+      <h2 id="t-clients">Sites Skyval</h2>
+      <p class="aide" id="etatClients" aria-live="polite"></p>
+      <label class="champ" for="jeton">Jeton Claude <small>claude setup-token, sur n'importe quel PC</small></label>
+      <input id="jeton" type="password" placeholder="sk-ant-…" autocomplete="off">
+      <div id="blocSsh" hidden>
+        <label class="champ" for="cleSsh">Clé SSH de ce PC <small>à ajouter sur Atlas</small></label>
+        <input id="cleSsh" type="text" readonly spellcheck="false">
+      </div>
+      <div class="ligne"><button class="btn plein" id="enregistrerJeton" type="button">Enregistrer</button></div>
+    </section>
     <section class="carte" aria-labelledby="t-dispo">
       <h2 id="t-dispo">Disponibilité</h2>
       <label class="inter principal"><input type="checkbox" id="actif"> <span>Disponible pour Skyval</span></label>
@@ -350,6 +361,14 @@ function rendre() {
   if (!saisi) { $("nom").value = c.nom; $("atlas").value = c.atlas; $("cle").placeholder = c.cle ? `enregistrée (${c.cle})` : "colle la clé ici"; }
   $("etatAtlas").textContent = e.atlas.etat === "connecte" ? "Connecté à Atlas ✓" : e.atlas.erreur ? `Pas connecté : ${e.atlas.erreur}` : "";
   $("etatAtlas").className = `aide ${e.atlas.etat === "connecte" ? "ok" : e.atlas.erreur ? "ko" : ""}`;
+  // Sites Skyval (PC mis en « Clients » par l'admin de Skyval)
+  const k = e.clients || {};
+  $("carteClients").hidden = !k.autorise;
+  $("etatClients").textContent = k.pret ? (k.sessions ? `${k.sessions} site${k.sessions > 1 ? "s" : ""} en cours` : "Prêt") : k.raison || "Préparation…";
+  $("etatClients").className = `aide ${k.pret ? "ok" : k.raison ? "ko" : ""}`;
+  $("jeton").placeholder = c.claude_jeton ? "enregistré" : "sk-ant-…";
+  $("blocSsh").hidden = !/SSH/.test(k.raison || "") || !k.cle_ssh;
+  $("cleSsh").value = k.cle_ssh || "";
   // Disponibilité
   $("actif").checked = e.actif; $("actif").disabled = bloque;
   $("demarrage").checked = c.demarrage; $("demarrage").disabled = bloque;
@@ -488,6 +507,11 @@ $("connecter").onclick = async () => {
   $("connecter").disabled = false;
   if (d) { e = d; saisi = false; $("cle").value = ""; rendre(); }
 };
+$("enregistrerJeton").onclick = async () => {
+  const d = await api("/api/connexion", { claude_jeton: $("jeton").value });
+  if (d) { e = d; $("jeton").value = ""; rendre(); }
+};
+$("cleSsh").onfocus = () => $("cleSsh").select();
 $("actif").onchange = async () => { const d = await api("/api/reglages", { actif: $("actif").checked }); if (d) e = d; rendre(); };
 $("demarrage").onchange = async () => { const d = await api("/api/reglages", { demarrage: $("demarrage").checked }); if (d) e = d; rendre(); };
 $("usage").oninput = () => majUsage(Number($("usage").value));

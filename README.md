@@ -420,3 +420,16 @@ Toujours bloqué ? Envoie une capture d'écran à l'administrateur de Skyval.
   publie sur Docker Hub (`thibaud165/skyval-calcul`, celle des fichiers docker-compose) et sur ghcr.io (copie de secours,
   plus lente au téléchargement). Secrets du dépôt GitHub nécessaires : `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN`
   (jeton Docker Hub « Read & Write »).
+- **Un PC qui fait aussi les sites (« Clients »)** : seulement tes propres PC (le PC reçoit ta connexion Claude et le
+  dossier Skyval d'Atlas). Une fois pour toutes, sur ce PC :
+  1. Data center → la machine → interrupteur **Clients**.
+  2. Relance Skyval Calcul avec FUSE (pour monter le dossier d'Atlas) : dans le dossier de Skyval Calcul,
+     `docker compose -f docker-compose.yml -f docker-compose.clients.yml up -d`
+     (sans carte NVIDIA : `docker-compose.cpu.yml` à la place de `docker-compose.yml`).
+  3. Sur n'importe quel PC où Claude Code est connecté à ton compte : `claude setup-token`, puis colle le jeton dans
+     http://localhost:8642 → carte **Sites Skyval**.
+  4. La carte montre la clé SSH du PC : ajoute-la sur Atlas, dans `~/.ssh/authorized_keys`, précédée de
+     `from="100.64.0.0/10",no-port-forwarding,no-X11-forwarding,no-agent-forwarding ` (seulement par Tailscale).
+  La carte passe à **Prêt** : le Cockpit envoie les sites sur ce PC (3 à la fois, réglable dans le data center) et
+  Atlas n'en fait plus. PC éteint ou réseau coupé : il tue ses sessions au bout de 30 s, Atlas les reprend à 75 s
+  ailleurs, dans leur conversation. Test sans Docker : `node app/test-clients.mjs` (sur Atlas).

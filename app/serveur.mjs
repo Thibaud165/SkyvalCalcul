@@ -6,8 +6,9 @@ import fs from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import { spawn, execFile } from "node:child_process";
+import * as clients from "./clients.mjs";
 
-const VERSION = "1.5.1";
+const VERSION = "1.6.0";
 const DATA = process.env.DATA || "/data";
 const CONFIG = `${DATA}/config.json`;
 const OLLAMA = process.env.OLLAMA_URL || "http://127.0.0.1:11434";      // OLLAMA_URL : un Ollama déjà lancé ailleurs (tests)
@@ -179,7 +180,7 @@ const json = (res, code, d) => { res.writeHead(code, { "Content-Type": "applicat
 const lireCorps = (req) => new Promise((ok) => { let s = ""; req.on("data", (c) => { s += c; }); req.on("end", () => { try { ok(JSON.parse(s || "{}")); } catch { ok({}); } }); });
 function etat() {
   const bench = materiel && { ...materiel, usage: config.usage, budget: budget(materiel), conseille: conseiller(materiel), modele: pret() ? config.modele : null, secondes: pret() ? vitesse() : null };
-  return { bench, version: VERSION, config: { ...config, cle: config.cle ? `${config.cle.slice(0, 6)}…` : "" }, actif, atlas, reserve: Boolean(reserve), enCalcul, stats, materiel, installes, telechargements,
+  return { bench, version: VERSION, config: { ...config, cle: config.cle ? `${config.cle.slice(0, 6)}…` : "", claude_jeton: config.claude_jeton ? "enregistré" : "" }, clients: clients.etat(), actif, atlas, reserve: Boolean(reserve), enCalcul, stats, materiel, installes, telechargements,
     pret: pret(), anciens: anciens(),
     modeles: MODELES.map((m) => ({ ...m, installe: installes.includes(m.nom), possible: materiel ? m.memoire <= budget(materiel) : null, tient: tient(m) })) };
 }
@@ -200,7 +201,8 @@ http.createServer(async (req, res) => {
     if (url.pathname === "/api/connexion") {
       for (const k of ["nom", "atlas"]) if (typeof c[k] === "string" && c[k].trim()) config[k] = c[k].trim();
       if (typeof c.cle === "string" && c.cle.trim()) config.cle = c.cle.trim();
-      await sauver(); reannoncer(); return json(res, 200, etat());
+      if (typeof c.claude_jeton === "string" && /^sk-ant-[\w-]{20,}$/.test(c.claude_jeton.trim())) config.claude_jeton = c.claude_jeton.trim();   // claude setup-token (clients Skyval)
+      await sauver(); reannoncer(); clients.reverifier(); return json(res, 200, etat());
     }
     if (url.pathname === "/api/reglages") {
       if (typeof c.actif === "boolean") actif = c.actif;
@@ -237,3 +239,4 @@ if (!process.env.OLLAMA_URL) lancerOllama();
   setInterval(lireModeles, 30000);
   boucleAtlas();
 })();
+clients.demarrer({ config, data: DATA, version: VERSION, atlasPost: (chemin, corps, ms) => atlasPost(chemin, corps, ms) });   // sessions du PDG de Skyval, seulement si Atlas autorise ce PC

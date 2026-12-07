@@ -1,0 +1,13 @@
+# Seulement sur un PC que l'administrateur de Skyval a mis en « Clients » (ses propres PC) : ce PC fait aussi tourner
+# des sessions du PDG de Skyval, sur le dossier d'Atlas monté par sshfs (il faut FUSE dans le conteneur).
+# Lancer, à la place de la commande habituelle :
+#   docker compose -f docker-compose.yml -f docker-compose.clients.yml up -d
+# (PC sans carte NVIDIA : docker-compose.cpu.yml à la place de docker-compose.yml)
+services:
+  skyval-calcul:
+    cap_add:
+      - SYS_ADMIN
+    devices:
+      - /dev/fuse:/dev/fuse
+    security_opt:
+      - apparmor:unconfined

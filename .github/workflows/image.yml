@@ -5,6 +5,8 @@ on:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"   # chaque lundi : Claude Code à jour dans l'image (les sessions Skyval ne se mettent pas à jour seules)
 permissions:
   contents: read
   packages: write

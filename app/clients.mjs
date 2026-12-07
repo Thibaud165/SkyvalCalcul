@@ -8,6 +8,7 @@
 import http from "node:http";
 import fs from "node:fs/promises";
 import { spawn, execFile } from "node:child_process";
+import os from "node:os";
 
 const HOME = process.env.SKYVAL_HOME || "/home/thiba";
 const SKYVAL = `${HOME}/Skyval`, PROJETS = `${HOME}/.claude/projects/-home-thiba-Skyval`;
@@ -37,13 +38,18 @@ async function preparer() {
   // « ssh thiba@rpi-atlas » (CLAUDE.md) marche aussi dans le conteneur
   const hosts = await fs.readFile("/etc/hosts", "utf8").catch(() => "");
   if (!/\srpi-atlas(\s|$)/m.test(hosts)) await fs.appendFile("/etc/hosts", `\n${hote} rpi-atlas\n`).catch(() => {});
-  await fs.mkdir(`${HOME}/.ssh`, { recursive: true, mode: 0o700 });
-  await fs.writeFile(`${HOME}/.ssh/config`, `Host rpi-atlas ${hote}\n  HostName ${hote}\n  User thiba\n  IdentityFile ${ssh}/id_ed25519\n  UserKnownHostsFile ${ssh}/known_hosts\n  StrictHostKeyChecking accept-new\n  BatchMode yes\n  ConnectTimeout 10\n  ServerAliveInterval 5\n  ServerAliveCountMax 3\n`, { mode: 0o600 });
+  // ssh lit la config du compte (/root), pas celle de $HOME : on l'écrit pour tout le système (ssh, sshfs, les agents)
+  const conf = `Host rpi-atlas ${hote}\n  HostName ${hote}\n  User thiba\n  IdentityFile ${ssh}/id_ed25519\n  UserKnownHostsFile ${ssh}/known_hosts\n  StrictHostKeyChecking accept-new\n  BatchMode yes\n  ConnectTimeout 10\n  ServerAliveInterval 5\n  ServerAliveCountMax 3\n`;
+  await fs.mkdir("/etc/ssh/ssh_config.d", { recursive: true }).catch(() => {});
+  await fs.writeFile("/etc/ssh/ssh_config.d/skyval.conf", conf, { mode: 0o644 }).catch(() => {});
+  const compte = os.userInfo().homedir;
+  await fs.mkdir(`${compte}/.ssh`, { recursive: true, mode: 0o700 });
+  await fs.writeFile(`${compte}/.ssh/config`, conf, { mode: 0o600 });
   if (!(await exec("ssh", ["rpi-atlas", "true"])).ok) return "clé SSH de ce PC à autoriser sur Atlas";
   for (const [distant, local] of [["/home/thiba/Skyval", SKYVAL], ["/home/thiba/.claude/projects/-home-thiba-Skyval", PROJETS]]) {
     if ((await exec("mountpoint", ["-q", local])).ok) continue;
     await fs.mkdir(local, { recursive: true });
-    const r = await exec("sshfs", [`rpi-atlas:${distant}`, local, "-o", `reconnect,ServerAliveInterval=5,ServerAliveCountMax=3,dir_cache=yes,dcache_timeout=5,F=${HOME}/.ssh/config`]);
+    const r = await exec("sshfs", [`rpi-atlas:${distant}`, local, "-o", "reconnect,ServerAliveInterval=5,ServerAliveCountMax=3,dir_cache=yes,dcache_timeout=5"]);
     if (!r.ok) return `montage d'Atlas impossible (${r.err.trim().split("\n").pop()})`;
   }
   const nm = `${SKYVAL}/outils/node_modules`;                                 // ceux d'Atlas sont pour son processeur (arm64)
@@ -71,7 +77,7 @@ function filtrer(ligne) {
 }
 function lancer({ id, args }) {
   if (sessions.has(id) || !pret || !Array.isArray(args)) return;
-  const env = { HOME, PATH: process.env.PATH, LANG: "C.UTF-8", TZ: "Europe/Paris", TERM: "dumb", CLAUDE_CODE_OAUTH_TOKEN: ctx.config.claude_jeton, SKYVAL_SESSION: "panel", SKYVAL_POSTE: ctx.config.nom || "pc", DISABLE_AUTOUPDATER: "1" };
+  const env = { HOME, PATH: process.env.PATH, PLAYWRIGHT_BROWSERS_PATH: process.env.PLAYWRIGHT_BROWSERS_PATH || "/opt/ms-playwright", LANG: "C.UTF-8", TZ: "Europe/Paris", TERM: "dumb", CLAUDE_CODE_OAUTH_TOKEN: ctx.config.claude_jeton, SKYVAL_SESSION: "panel", SKYVAL_POSTE: ctx.config.nom || "pc", DISABLE_AUTOUPDATER: "1" };
   const x = { proc: null, seq: 0, lignes: [], fini: null, erreurs: "", arret: null };
   sessions.set(id, x);
   const proc = spawn(ctx.claude || CLAUDE, args.map(String), { cwd: ctx.dossier || SKYVAL, env, stdio: ["ignore", "pipe", "pipe"], detached: true });

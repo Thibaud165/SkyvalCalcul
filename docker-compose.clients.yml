@@ -11,3 +11,4 @@ services:
       - /dev/fuse:/dev/fuse
     security_opt:
       - apparmor:unconfined
+    shm_size: "2gb"   # Chromium des captures : la mémoire partagée par défaut (64 Mo) le fait planter
